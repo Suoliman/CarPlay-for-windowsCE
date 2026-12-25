@@ -1,0 +1,12 @@
+# Copy to wrangler.toml. Secrets are NOT written here: set them with "npx wrangler secret put NAME".
+name = "my-car-relay"
+main = "src/worker.js"
+compatibility_date = "2025-06-01"
+
+[[durable_objects.bindings]]
+name = "BOX"
+class_name = "Box"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Box"]

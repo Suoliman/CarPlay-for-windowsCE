@@ -1,0 +1,21 @@
+# private: your car's key to your phone, and anything built with it
+adbkey.h
+build/
+*.DLL
+*.dll
+*.EXE
+*.exe
+# relay secrets
+.dev.vars
+.wrangler/
+wrangler.toml
+car-keys.txt
+*.pk8
+*.p7b
+node_modules/
+.DS_Store
+*.o
+*.elf
+*.bin
+t.ld
+d.ld

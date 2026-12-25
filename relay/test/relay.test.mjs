@@ -1,0 +1,22 @@
+// node test/relay.test.mjs  -> runs the whole relay on your computer with a pretend car
+import assert from 'node:assert/strict';
+import worker, { Box } from '../src/worker.js';
+import { keys } from '../src/crypt.js';
+import { FakeCar } from './fake-car.mjs';
+const env = { CAR_KEY: 'ab'.repeat(32), MCP_TOKEN: 'cd'.repeat(32) }; env.BOX_ID = (await keys(env.CAR_KEY)).box;
+const box = new Box(null, env); env.BOX = { idFromName: (n) => n, get: () => box };
+const ask = async (method, params, token = env.MCP_TOKEN, proto = 'https') => worker.fetch(new Request(`${proto}://relay.test/mcp/${token}`, { method: 'POST', body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }) }), env);
+const tool = async (name, args = {}) => (await (await ask('tools/call', { name, arguments: args })).json()).result;
+assert.equal((await ask('ping', {}, 'ee'.repeat(32))).status, 404); assert.equal((await ask('ping', {}, env.MCP_TOKEN, 'http')).status, 403);
+assert.ok((await (await ask('tools/list')).json()).result.tools.length >= 10);
+assert.match((await tool('car_status')).content[0].text, /offline/); assert.ok((await tool('car_screen')).isError);
+const car = new FakeCar((path, body, headers) => worker.fetch(new Request('http://relay.test' + path, { method: 'POST', body, headers }), env), env.CAR_KEY); await car.start(); await new Promise((d) => setTimeout(d, 200));
+assert.match((await tool('car_status')).content[0].text, /online/);
+assert.equal((await tool('car_screen')).content[0].data, 'iVBORw==');
+assert.match((await tool('car_read_file', { path: '/DiskA3/dev/hello.txt' })).content[0].text, /hello from the car/);
+const big = 'x'.repeat(300000); assert.match((await tool('car_write_file', { path: '/DiskA3/dev/big.txt', text: big })).content[0].text, /300000 bytes/); assert.equal(car.files.get('/DiskA3/dev/big.txt').length, 300000);
+assert.match((await tool('car_write_file', { path: '/Windows/bad.dll', text: 'no' })).content[0].text, /not allowed/);
+await tool('car_tap', { x: 10, y: 20, wait_ms: 0 }); assert.deepEqual(car.taps, [[10, 20]]);
+assert.match((await tool('car_run', { path: '/DiskA3/dev/HELLO.EXE', args: 'a b' })).content[0].text, /pid 42/); assert.deepEqual(car.ran, ['/DiskA3/dev/HELLO.EXE a b']);
+assert.match((await tool('car_list_files', { dir: '/DiskA3/dev' })).content[0].text, /big\.txt/);
+await car.stop(); console.log('All relay tests passed');
